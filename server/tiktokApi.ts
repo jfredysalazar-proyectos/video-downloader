@@ -1,65 +1,89 @@
-import axios from "axios";
+import axios from 'axios';
+import * as cheerio from 'cheerio';
+import FormData from 'form-data';
 
-const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY;
+/**
+ * Cliente para descargar videos de TikTok usando el endpoint de Snaptik
+ * Basado en: https://github.com/0x6a69616e/snaptik-app-api
+ */
 
 export interface TikTokVideoInfo {
   title: string;
   thumbnail: string;
   downloadUrl: string;
-  author: string;
   duration?: number;
+  author?: string;
 }
 
-/**
- * Get TikTok video information using RapidAPI TikTok Downloader API (7sCORP)
- * API: 7scorp-7scorp-default/tiktok-downloader-download-tiktok-videos-without-watermark
- */
-export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> {
-  if (!RAPIDAPI_KEY) {
-    throw new Error("RAPIDAPI_KEY is not configured");
-  }
+class SnapTikClient {
+  private axios;
 
-  try {
-    // Call RapidAPI TikTok Downloader API (7sCORP)
-    const response = await axios.get(
-      "https://tiktok-downloader-download-tiktok-videos-without-watermark.p.rapidapi.com/rich_response/index",
-      {
-        params: {
-          url: url,
-        },
-        headers: {
-          "x-rapidapi-host": "tiktok-downloader-download-tiktok-videos-without-watermark.p.rapidapi.com",
-          "x-rapidapi-key": RAPIDAPI_KEY,
-        },
-        timeout: 30000,
+  constructor() {
+    this.axios = axios.create({
+      baseURL: 'https://snaptik.app',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       }
-    );
-
-    const data = response.data;
-
-    // Extract video information from response
-    // The API returns: { video, music, cover, desc, region, wt }
-    const videoUrl = data.video || data.play || data.download;
-    const thumbnail = data.cover || data.thumbnail || "";
-    const title = data.desc || data.description || data.title || "TikTok Video";
-    const author = data.author || data.username || "Unknown";
-    const duration = data.duration || 0;
-
-    if (!videoUrl) {
-      throw new Error("Failed to extract video URL from TikTok");
-    }
-
-    return {
-      title,
-      thumbnail,
-      downloadUrl: videoUrl,
-      author,
-      duration,
-    };
-  } catch (error: any) {
-    console.error("TikTok API error:", error.response?.data || error.message);
-    throw new Error(
-      `Failed to get TikTok video info: ${error.response?.data?.message || error.message}`
-    );
+    });
   }
+
+  async getToken(): Promise<string> {
+    const { data } = await this.axios.get('/');
+    const $ = cheerio.load(data);
+    const token = $('input[name="token"]').val();
+    
+    if (!token) {
+      throw new Error('Failed to get token from Snaptik');
+    }
+    
+    return token as string;
+  }
+
+  async download(url: string): Promise<TikTokVideoInfo> {
+    try {
+      // Obtener token
+      const token = await this.getToken();
+
+      // Crear FormData
+      const formData = new FormData();
+      formData.append('url', url);
+      formData.append('token', token);
+
+      // Hacer solicitud POST
+      const { data } = await this.axios.post('/abc2.php', formData, {
+        headers: {
+          ...formData.getHeaders(),
+          'Referer': 'https://snaptik.app/'
+        }
+      });
+
+      // Parsear respuesta HTML
+      const $ = cheerio.load(data);
+      
+      // Extraer información del video
+      const downloadLink = $('.download-file').first().attr('href');
+      const thumbnail = $('img').first().attr('src') || '';
+      const title = $('h3').first().text().trim() || 'TikTok Video';
+      
+      if (!downloadLink) {
+        throw new Error('No download link found in response');
+      }
+
+      return {
+        title,
+        thumbnail,
+        downloadUrl: downloadLink,
+        author: 'TikTok User'
+      };
+    } catch (error: any) {
+      console.error('[TikTok Snaptik] Error:', error.message);
+      throw new Error(`Failed to download TikTok video: ${error.message}`);
+    }
+  }
+}
+
+const snaptikClient = new SnapTikClient();
+
+export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> {
+  return snaptikClient.download(url);
 }

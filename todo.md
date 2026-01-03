@@ -159,3 +159,28 @@
 - [x] Buscar API alternativa de Facebook en RapidAPI
 - [x] Migrado a RapidAPI Facebook Story Saver and Video Downloader (bravedownz)
 - [x] Usa el mismo RAPIDAPI_KEY que YouTube
+
+
+## Bug Reportado - Facebook "Failed to fetch"
+
+- [ ] Error "Failed to fetch Facebook video" después de suscribirse
+- [ ] Probar API directamente para ver estructura de respuesta
+- [ ] Corregir parsing de datos en facebookApi.ts
+
+
+## Nueva Estrategia - Investigar Snaptik.cx
+
+- [ ] Investigar cómo funciona Snaptik.cx (https://snaptik.cx/es/)
+- [ ] Analizar llamadas de red del sitio para descubrir API
+- [ ] Implementar solución basada en hallazgos de Snaptik
+- [ ] Deshabilitar Facebook temporalmente (también tiene problemas de timeout)
+
+
+## Implementar Endpoint de Snaptik para TikTok
+
+- [x] Instalar dependencias necesarias (cheerio + form-data para parsing HTML)
+- [x] Reescribir tiktokApi.ts para usar endpoint de Snaptik (snaptik.app)
+- [x] Implementar lógica de obtención de token
+- [x] Implementar descarga de video sin marca de agua
+- [x] Habilitar TikTok en el frontend
+- [ ] Probar con videos reales de TikTok

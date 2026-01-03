@@ -59,10 +59,7 @@ export default function Home() {
       let platform: "tiktok" | "youtube" | "facebook";
 
       if (urlLower.includes("tiktok.com") || urlLower.includes("vt.tiktok.com")) {
-        toast.error("TikTok temporalmente no disponible debido a restricciones de la plataforma");
-        setIsProcessing(false);
-        return;
-        // platform = "tiktok";
+        platform = "tiktok";
       } else if (
         urlLower.includes("youtube.com") ||
         urlLower.includes("youtu.be")
@@ -221,7 +218,7 @@ export default function Home() {
             </form>
 
             <p className="text-sm text-muted-foreground mt-4 text-center">
-              Soporta URLs de YouTube (videos y Shorts) y Facebook.
+              Soporta URLs de TikTok, YouTube (videos y Shorts) y Facebook.
               {!user && " Inicia sesión para usar la cola de descargas."}
             </p>
           </CardContent>
