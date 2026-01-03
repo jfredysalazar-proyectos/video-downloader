@@ -289,7 +289,7 @@ export async function getAudioDownloadUrl(url: string, formatId?: string): Promi
       params: {
         videoId,
         urlAccess: "normal",
-        videos: "none",
+        videos: "false",
         audios: "auto",
       },
       headers: {
@@ -350,7 +350,7 @@ export async function getDownloadUrl(url: string, formatId?: string): Promise<st
         videoId,
         urlAccess: "normal",
         videos: "auto",
-        audios: "none",
+        audios: "false",
       },
       headers: {
         "x-rapidapi-host": RAPIDAPI_HOST,

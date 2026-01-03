@@ -100,3 +100,11 @@
 - [x] Actualizar routers.ts para soportar TikTok y Facebook
 - [x] Frontend ya soporta TikTok y Facebook
 - [x] Integración completa con Apify API
+
+
+## Bug Reportado - Error 400 en YouTube
+
+- [x] Error 400 al intentar obtener URL de descarga de YouTube
+- [x] Investigar parámetros correctos de RapidAPI YouTube Media Downloader
+- [x] Corregir implementación en ytdlp.ts (cambiar audios: 'none' a 'false')
+- [x] Parámetros corregidos y servidor reiniciado
