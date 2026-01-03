@@ -246,3 +246,13 @@
 - [x] Revisar logs del servidor para ver respuesta real
 - [x] Identificar diferencia entre test y producción (archivo duplicado)
 - [x] Implementar corrección verificada (eliminado archivo antiguo)
+
+
+## Implementar Facebook con Instagram Downloader API
+
+- [x] Investigar Instagram Downloader API de RapidAPI
+- [x] Verificar soporte para URLs de Facebook
+- [x] Reescribir facebookApi.ts para usar nueva API
+- [x] Crear tests para verificar funcionamiento
+- [x] Habilitar Facebook en frontend
+- [x] Crear checkpoint con Facebook funcional
