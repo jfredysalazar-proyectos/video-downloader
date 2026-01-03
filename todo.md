@@ -238,3 +238,11 @@
 - [x] Analizar estructura de respuesta y corregir parsing
 - [x] Implementar manejo de URLs acortadas
 - [x] Verificar corrección con videos reales
+
+
+## Bug Persistente - TikTok "No download link found" en producción
+
+- [x] Error persiste en producción a pesar de que tests pasan localmente
+- [x] Revisar logs del servidor para ver respuesta real
+- [x] Identificar diferencia entre test y producción (archivo duplicado)
+- [x] Implementar corrección verificada (eliminado archivo antiguo)

@@ -35,7 +35,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const { addToQueue } = await import("./db");
         const { getVideoInfo, detectPlatform } = await import("./ytdlp");
-        const { getTikTokVideoInfo } = await import("./tiktokApi");
+        const { getTikTokVideoInfo } = await import("./services/tiktokApi");
         const { getFacebookVideoInfo, isFacebookApiConfigured } = await import("./facebookApi");
 
         try {
@@ -113,7 +113,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const { getQueueItem, updateQueueStatus, createDownload } = await import("./db");
         const { getDownloadUrl, getAudioDownloadUrl } = await import("./ytdlp");
-        const { getTikTokVideoInfo } = await import("./tiktokApi");
+        const { getTikTokVideoInfo } = await import("./services/tiktokApi");
         const { getFacebookVideoInfo } = await import("./facebookApi");
 
         const queueItem = await getQueueItem(input.queueId);
