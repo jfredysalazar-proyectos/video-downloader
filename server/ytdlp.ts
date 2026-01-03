@@ -1,14 +1,8 @@
-import YTDlpWrapModule from "yt-dlp-wrap";
-import path from "path";
-import { fileURLToPath } from "url";
+import axios from "axios";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Initialize yt-dlp-wrap which will download yt-dlp binary automatically
-// @ts-ignore - yt-dlp-wrap has incorrect type definitions
-const YTDlpWrap = YTDlpWrapModule.default || YTDlpWrapModule;
-const ytDlpWrap = new YTDlpWrap();
+// YouTube Media Downloader API configuration
+const RAPIDAPI_HOST = "youtube-media-downloader.p.rapidapi.com";
+const RAPIDAPI_BASE_URL = `https://${RAPIDAPI_HOST}/v2`;
 
 export type Platform = "tiktok" | "youtube" | "facebook";
 
@@ -72,61 +66,112 @@ export function isValidVideoUrl(url: string): boolean {
 }
 
 /**
+ * Extract video ID from YouTube URL
+ */
+function extractYouTubeVideoId(url: string): string | null {
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\?\/]+)/,
+    /^([a-zA-Z0-9_-]{11})$/,
+  ];
+
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) return match[1];
+  }
+
+  return null;
+}
+
+/**
  * Get available formats for a video (for quality selector)
  */
 export async function getAvailableFormats(url: string) {
+  const platform = detectPlatform(url);
+
+  if (platform !== "youtube") {
+    throw new Error("Only YouTube is supported currently. TikTok and Facebook require additional API configuration.");
+  }
+
+  const videoId = extractYouTubeVideoId(url);
+  if (!videoId) {
+    throw new Error("Invalid YouTube URL");
+  }
+
+  // Check if API key is provided
+  const apiKey = process.env.RAPIDAPI_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "RAPIDAPI_KEY is required. Please configure it in Settings → Secrets"
+    );
+  }
+
   try {
-    const info = await ytDlpWrap.getVideoInfo(url);
-    const formats = info.formats || [];
+    const response = await axios.get(`${RAPIDAPI_BASE_URL}/video/details`, {
+      params: {
+        videoId,
+        urlAccess: "normal",
+        videos: "auto",
+        audios: "auto",
+      },
+      headers: {
+        "x-rapidapi-host": RAPIDAPI_HOST,
+        "x-rapidapi-key": apiKey,
+      },
+      timeout: 30000,
+    });
 
-    // Extract video formats with both video and audio
-    const videoFormats = formats
-      .filter((f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.height && f.ext === "mp4")
-      .map((f: any) => ({
-        formatId: f.format_id,
-        quality: `${f.height}p`,
-        height: f.height,
-        ext: f.ext,
-        filesize: f.filesize || f.filesize_approx,
-        fps: f.fps,
+    const data = response.data;
+
+    // Extract video formats from the items array
+    const videos = data.videos?.items || [];
+    const videoFormats = videos
+      .filter((v: any) => v.url && v.quality)
+      .map((v: any) => ({
+        formatId: v.quality,
+        quality: v.quality,
+        height: v.height,
+        ext: v.extension || "mp4",
+        filesize: v.size,
+        fps: v.fps,
       }))
-      .sort((a: any, b: any) => b.height - a.height);
+      .sort((a: any, b: any) => (b.height || 0) - (a.height || 0));
 
-    // Remove duplicates by quality
-    const uniqueFormats = videoFormats.reduce((acc: any[], curr: any) => {
-      if (!acc.find((f: any) => f.quality === curr.quality)) {
-        acc.push(curr);
-      }
-      return acc;
-    }, []);
-
-    // Extract audio formats
-    const audioFormats = formats
-      .filter((f: any) => f.acodec !== "none" && f.vcodec === "none")
-      .map((f: any) => ({
-        formatId: f.format_id,
-        quality: f.abr ? `${Math.round(f.abr)}kbps` : "audio",
-        bitrate: f.abr,
-        ext: f.ext,
-        filesize: f.filesize || f.filesize_approx,
+    // Extract audio formats from the items array
+    const audios = data.audios?.items || [];
+    const audioFormats = audios
+      .filter((a: any) => a.url && a.hasAudio)
+      .map((a: any) => ({
+        formatId: "audio",
+        quality: a.quality || "Audio",
+        bitrate: a.bitrate ? Math.round(a.bitrate / 1000) : null,
+        ext: "mp3",
+        filesize: a.size,
       }))
       .sort((a: any, b: any) => (b.bitrate || 0) - (a.bitrate || 0));
 
     return {
-      videoFormats: uniqueFormats.slice(0, 10),
+      videoFormats: videoFormats.slice(0, 10),
       audioFormats: audioFormats.slice(0, 5),
-      title: info.title,
-      thumbnail: info.thumbnail,
-      duration: info.duration,
+      title: data.title || "Unknown Title",
+      thumbnail: data.thumbnails?.[0]?.url || "",
+      duration: data.lengthSeconds || 0,
     };
   } catch (error: any) {
-    console.error("[yt-dlp] Error getting formats:", error.message);
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      throw new Error(
+        "Invalid RapidAPI key. Please check your RAPIDAPI_KEY in Settings → Secrets"
+      );
+    }
+    if (error.response?.status === 429) {
+      throw new Error("RapidAPI rate limit exceeded. Please try again later");
+    }
+    console.error("[RapidAPI] Error getting formats:", error.message);
     throw new Error(`Failed to get video formats: ${error.message}`);
   }
 }
 
 /**
- * Get video information using yt-dlp
+ * Get video information using RapidAPI
  */
 export async function getVideoInfo(url: string): Promise<VideoInfo> {
   const platform = detectPlatform(url);
@@ -135,49 +180,81 @@ export async function getVideoInfo(url: string): Promise<VideoInfo> {
     throw new Error("Unsupported platform");
   }
 
-  try {
-    // Use yt-dlp to get video info in JSON format
-    const info = await ytDlpWrap.getVideoInfo(url);
+  if (platform !== "youtube") {
+    throw new Error("Only YouTube is supported currently. TikTok and Facebook require additional API configuration.");
+  }
 
-    // Parse formats
-    const formats: VideoFormat[] = (info.formats || [])
-      .filter((f: any) => {
-        // For YouTube, prefer formats with both video and audio
-        if (platform === "youtube") {
-          return f.vcodec !== "none" && f.acodec !== "none" && f.ext === "mp4";
-        }
-        return f.ext === "mp4";
-      })
-      .map((f: any) => ({
-        formatId: f.format_id || "unknown",
-        quality: f.format_note || f.quality || `${f.height}p` || "unknown",
-        ext: f.ext || "mp4",
-        filesize: f.filesize || f.filesize_approx || undefined,
-        url: f.url || "",
-        width: f.width || undefined,
-        height: f.height || undefined,
+  const videoId = extractYouTubeVideoId(url);
+  if (!videoId) {
+    throw new Error("Invalid YouTube URL");
+  }
+
+  // Check if API key is provided
+  const apiKey = process.env.RAPIDAPI_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "RAPIDAPI_KEY is required. Please configure it in Settings → Secrets"
+    );
+  }
+
+  try {
+    const response = await axios.get(`${RAPIDAPI_BASE_URL}/video/details`, {
+      params: {
+        videoId,
+        urlAccess: "normal",
+        videos: "auto",
+        audios: "auto",
+      },
+      headers: {
+        "x-rapidapi-host": RAPIDAPI_HOST,
+        "x-rapidapi-key": apiKey,
+      },
+      timeout: 30000,
+    });
+
+    const data = response.data;
+
+    // Parse formats from the items array
+    const videos = data.videos?.items || [];
+    const formats: VideoFormat[] = videos
+      .filter((v: any) => v.url && v.quality)
+      .map((v: any) => ({
+        formatId: v.quality,
+        quality: v.quality,
+        ext: v.extension || "mp4",
+        filesize: v.size,
+        url: v.url,
+        width: v.width,
+        height: v.height,
       }))
       .sort((a: VideoFormat, b: VideoFormat) => {
-        // Sort by height descending (highest quality first)
         const aHeight = a.height || 0;
         const bHeight = b.height || 0;
         return bHeight - aHeight;
       })
-      .slice(0, 10); // Limit to top 10 formats
+      .slice(0, 10);
 
     const videoInfo: VideoInfo = {
       platform,
-      title: info.title || "Unknown Title",
-      thumbnail: info.thumbnail || "",
-      duration: info.duration || 0,
+      title: data.title || "Unknown Title",
+      thumbnail: data.thumbnails?.[0]?.url || "",
+      duration: data.lengthSeconds || 0,
       url: url,
       formats,
-      author: info.uploader || info.channel || undefined,
-      viewCount: info.view_count || undefined,
+      author: data.channel?.name || undefined,
+      viewCount: data.viewCount || undefined,
     };
 
     return videoInfo;
   } catch (error: any) {
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      throw new Error(
+        "Invalid RapidAPI key. Please check your RAPIDAPI_KEY in Settings → Secrets"
+      );
+    }
+    if (error.response?.status === 429) {
+      throw new Error("RapidAPI rate limit exceeded. Please try again later");
+    }
     console.error(`[${platform}] Error getting video info:`, error);
     throw new Error(`Failed to get video info: ${error.message}`);
   }
@@ -193,26 +270,50 @@ export async function getAudioDownloadUrl(url: string, formatId?: string): Promi
     throw new Error("Unsupported platform");
   }
 
+  if (platform !== "youtube") {
+    throw new Error("Only YouTube is supported currently");
+  }
+
+  const videoId = extractYouTubeVideoId(url);
+  if (!videoId) {
+    throw new Error("Invalid YouTube URL");
+  }
+
+  const apiKey = process.env.RAPIDAPI_KEY;
+  if (!apiKey) {
+    throw new Error("RAPIDAPI_KEY is required");
+  }
+
   try {
-    const info = await ytDlpWrap.getVideoInfo(url);
+    const response = await axios.get(`${RAPIDAPI_BASE_URL}/video/details`, {
+      params: {
+        videoId,
+        urlAccess: "normal",
+        videos: "none",
+        audios: "auto",
+      },
+      headers: {
+        "x-rapidapi-host": RAPIDAPI_HOST,
+        "x-rapidapi-key": apiKey,
+      },
+      timeout: 30000,
+    });
 
-    let audioFormat: any = null;
+    const data = response.data;
+    const audios = data.audios?.items || [];
 
-    if (formatId) {
-      // Find specific format
-      audioFormat = (info.formats || []).find((f: any) => f.format_id === formatId);
-    } else {
-      // Get best audio format
-      audioFormat = (info.formats || [])
-        .filter((f: any) => f.acodec !== "none" && f.vcodec === "none")
-        .sort((a: any, b: any) => (b.abr || 0) - (a.abr || 0))[0];
+    if (audios.length === 0) {
+      throw new Error("No audio formats found");
     }
 
-    if (!audioFormat || !audioFormat.url) {
+    // Get best audio format (first one with audio)
+    const bestAudio = audios.find((a: any) => a.hasAudio && a.url);
+
+    if (!bestAudio || !bestAudio.url) {
       throw new Error("No suitable audio format found");
     }
 
-    return audioFormat.url;
+    return bestAudio.url;
   } catch (error: any) {
     console.error(`[${platform}] Error getting audio download URL:`, error);
     throw new Error(`Failed to get audio download URL: ${error.message}`);
@@ -229,39 +330,59 @@ export async function getDownloadUrl(url: string, formatId?: string): Promise<st
     throw new Error("Unsupported platform");
   }
 
+  if (platform !== "youtube") {
+    throw new Error("Only YouTube is supported currently");
+  }
+
+  const videoId = extractYouTubeVideoId(url);
+  if (!videoId) {
+    throw new Error("Invalid YouTube URL");
+  }
+
+  const apiKey = process.env.RAPIDAPI_KEY;
+  if (!apiKey) {
+    throw new Error("RAPIDAPI_KEY is required");
+  }
+
   try {
-    const info = await ytDlpWrap.getVideoInfo(url);
+    const response = await axios.get(`${RAPIDAPI_BASE_URL}/video/details`, {
+      params: {
+        videoId,
+        urlAccess: "normal",
+        videos: "auto",
+        audios: "none",
+      },
+      headers: {
+        "x-rapidapi-host": RAPIDAPI_HOST,
+        "x-rapidapi-key": apiKey,
+      },
+      timeout: 30000,
+    });
 
-    let bestFormat: any = null;
+    const data = response.data;
+    const videos = data.videos?.items || [];
 
-    if (formatId) {
-      // Find specific format by ID
-      bestFormat = (info.formats || []).find((f: any) => f.format_id === formatId);
-    } else if (platform === "youtube") {
-      // For YouTube, prefer formats with both video and audio
-      bestFormat = (info.formats || [])
-        .filter((f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.ext === "mp4")
-        .sort((a: any, b: any) => {
-          const aHeight = a.height || 0;
-          const bHeight = b.height || 0;
-          return bHeight - aHeight;
-        })[0];
-    } else {
-      // For other platforms, just get best MP4
-      bestFormat = (info.formats || [])
-        .filter((f: any) => f.ext === "mp4")
-        .sort((a: any, b: any) => {
-          const aHeight = a.height || 0;
-          const bHeight = b.height || 0;
-          return bHeight - aHeight;
-        })[0];
+    if (videos.length === 0) {
+      throw new Error("No video formats found");
     }
 
-    if (!bestFormat || !bestFormat.url) {
+    let selectedVideo: any = null;
+
+    if (formatId) {
+      // Find specific format by quality
+      selectedVideo = videos.find((v: any) => v.quality === formatId);
+    }
+
+    if (!selectedVideo) {
+      // Get best quality video
+      selectedVideo = videos.sort((a: any, b: any) => (b.height || 0) - (a.height || 0))[0];
+    }
+
+    if (!selectedVideo || !selectedVideo.url) {
       throw new Error("No suitable download format found");
     }
 
-    return bestFormat.url;
+    return selectedVideo.url;
   } catch (error: any) {
     console.error(`[${platform}] Error getting download URL:`, error);
     throw new Error(`Failed to get download URL: ${error.message}`);

@@ -81,3 +81,11 @@
 - [x] Selector de bitrate para audio (128kbps, 192kbps, 320kbps)
 - [x] Funcionalidad de descarga de audio implementada
 - [x] Actualizar UI para mostrar tipo de descarga (video/audio)
+
+## Bug Crítico Reportado
+
+- [x] yt-dlp-wrap no funciona en producción - Error: spawn yt-dlp ENOENT
+- [x] Implementar solución alternativa sin dependencias de binarios
+- [x] Migrado a YouTube Media Downloader API (RapidAPI)
+- [x] RAPIDAPI_KEY configurada y validada correctamente
+- [x] Funcionalidad de selector de calidad y audio MP3 mantenida
