@@ -11,8 +11,8 @@ export interface TikTokVideoInfo {
 }
 
 /**
- * Get TikTok video information using RapidAPI TikTok Video Downloader API
- * API: elisbushaj2/tiktok-video-downloader-api
+ * Get TikTok video information using RapidAPI TikTok Downloader API (7sCORP)
+ * API: 7scorp-7scorp-default/tiktok-downloader-download-tiktok-videos-without-watermark
  */
 export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> {
   if (!RAPIDAPI_KEY) {
@@ -20,15 +20,15 @@ export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> 
   }
 
   try {
-    // Call RapidAPI TikTok Video Downloader API
+    // Call RapidAPI TikTok Downloader API (7sCORP)
     const response = await axios.get(
-      "https://tiktok-video-downloader-api.p.rapidapi.com/media",
+      "https://tiktok-downloader-download-tiktok-videos-without-watermark.p.rapidapi.com/rich_response/index",
       {
         params: {
-          videoUrl: url,
+          url: url,
         },
         headers: {
-          "x-rapidapi-host": "tiktok-video-downloader-api.p.rapidapi.com",
+          "x-rapidapi-host": "tiktok-downloader-download-tiktok-videos-without-watermark.p.rapidapi.com",
           "x-rapidapi-key": RAPIDAPI_KEY,
         },
         timeout: 30000,
@@ -38,11 +38,12 @@ export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> 
     const data = response.data;
 
     // Extract video information from response
-    const videoUrl = data.video?.noWatermark || data.video?.url || data.video;
-    const thumbnail = data.cover || data.thumbnail || data.video?.cover || "";
-    const title = data.title || data.desc || data.description || "TikTok Video";
-    const author = data.author?.username || data.author?.nickname || data.author || "Unknown";
-    const duration = data.duration || data.video?.duration || 0;
+    // The API returns: { video, music, cover, desc, region, wt }
+    const videoUrl = data.video || data.play || data.download;
+    const thumbnail = data.cover || data.thumbnail || "";
+    const title = data.desc || data.description || data.title || "TikTok Video";
+    const author = data.author || data.username || "Unknown";
+    const duration = data.duration || 0;
 
     if (!videoUrl) {
       throw new Error("Failed to extract video URL from TikTok");

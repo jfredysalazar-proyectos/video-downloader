@@ -140,3 +140,13 @@
 - [x] Migrado a RapidAPI TikTok Video Downloader API (elisbushaj2)
 - [x] Usa el mismo RAPIDAPI_KEY que YouTube
 - [x] Endpoint simple y confiable (Score 9.9/10, 100% uptime)
+
+
+## Bug Reportado - TikTok Error 400
+
+- [x] Error 400 al intentar descargar de TikTok después de suscribirse
+- [x] APIs de RapidAPI para TikTok no responden o timeout
+- [x] Probado librería @tobyg74/tiktok-api-dl - también timeout
+- [x] TikTok bloquea activamente todos los scrapers
+- [x] **SOLUCIÓN**: TikTok deshabilitado temporalmente
+- [x] YouTube y Facebook completamente funcionales
