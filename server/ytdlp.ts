@@ -1,4 +1,14 @@
-import ytdl from "@distube/ytdl-core";
+import YTDlpWrapModule from "yt-dlp-wrap";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Initialize yt-dlp-wrap which will download yt-dlp binary automatically
+// @ts-ignore - yt-dlp-wrap has incorrect type definitions
+const YTDlpWrap = YTDlpWrapModule.default || YTDlpWrapModule;
+const ytDlpWrap = new YTDlpWrap();
 
 export type Platform = "tiktok" | "youtube" | "facebook";
 
@@ -62,82 +72,7 @@ export function isValidVideoUrl(url: string): boolean {
 }
 
 /**
- * Get video information for YouTube
- */
-async function getYouTubeInfo(url: string): Promise<VideoInfo> {
-  try {
-    const info = await ytdl.getInfo(url);
-
-    // Extract formats and filter for video+audio MP4
-    const formats: VideoFormat[] = info.formats
-      .filter((f) => f.hasVideo && f.hasAudio && f.container === "mp4")
-      .map((f) => ({
-        formatId: f.itag.toString(),
-        quality: f.qualityLabel || `${f.height}p` || "unknown",
-        ext: "mp4",
-        filesize: f.contentLength ? parseInt(f.contentLength) : undefined,
-        url: f.url,
-        width: f.width || undefined,
-        height: f.height || undefined,
-      }))
-      .sort((a, b) => {
-        // Sort by height descending (highest quality first)
-        const aHeight = a.height || 0;
-        const bHeight = b.height || 0;
-        return bHeight - aHeight;
-      });
-
-    const videoInfo: VideoInfo = {
-      platform: "youtube",
-      title: info.videoDetails.title || "Unknown Title",
-      thumbnail: info.videoDetails.thumbnails[info.videoDetails.thumbnails.length - 1]?.url || "",
-      duration: parseInt(info.videoDetails.lengthSeconds) || 0,
-      url: url,
-      formats: formats.slice(0, 10), // Limit to top 10 formats
-      author: info.videoDetails.author.name || undefined,
-      viewCount: parseInt(info.videoDetails.viewCount) || undefined,
-    };
-
-    return videoInfo;
-  } catch (error: any) {
-    console.error("[YouTube] Error getting video info:", error);
-    throw new Error(`Failed to get YouTube video info: ${error.message}`);
-  }
-}
-
-/**
- * Get video information for TikTok
- */
-async function getTikTokInfo(url: string): Promise<VideoInfo> {
-  try {
-    // TikTok requires more complex scraping, for now return a basic structure
-    // In production, you would use a proper TikTok API or scraper
-    throw new Error(
-      "TikTok download is temporarily unavailable. Please try YouTube or Facebook videos, or contact support.",
-    );
-  } catch (error: any) {
-    console.error("[TikTok] Error getting video info:", error);
-    throw new Error(`Failed to get TikTok video info: ${error.message}`);
-  }
-}
-
-/**
- * Get video information for Facebook
- */
-async function getFacebookInfo(url: string): Promise<VideoInfo> {
-  try {
-    // Facebook requires authentication and complex scraping
-    throw new Error(
-      "Facebook download is temporarily unavailable. Please try YouTube videos, or contact support.",
-    );
-  } catch (error: any) {
-    console.error("[Facebook] Error getting video info:", error);
-    throw new Error(`Failed to get Facebook video info: ${error.message}`);
-  }
-}
-
-/**
- * Get video information without downloading
+ * Get video information using yt-dlp
  */
 export async function getVideoInfo(url: string): Promise<VideoInfo> {
   const platform = detectPlatform(url);
@@ -146,15 +81,51 @@ export async function getVideoInfo(url: string): Promise<VideoInfo> {
     throw new Error("Unsupported platform");
   }
 
-  switch (platform) {
-    case "youtube":
-      return await getYouTubeInfo(url);
-    case "tiktok":
-      return await getTikTokInfo(url);
-    case "facebook":
-      return await getFacebookInfo(url);
-    default:
-      throw new Error("Unsupported platform");
+  try {
+    // Use yt-dlp to get video info in JSON format
+    const info = await ytDlpWrap.getVideoInfo(url);
+
+    // Parse formats
+    const formats: VideoFormat[] = (info.formats || [])
+      .filter((f: any) => {
+        // For YouTube, prefer formats with both video and audio
+        if (platform === "youtube") {
+          return f.vcodec !== "none" && f.acodec !== "none" && f.ext === "mp4";
+        }
+        return f.ext === "mp4";
+      })
+      .map((f: any) => ({
+        formatId: f.format_id || "unknown",
+        quality: f.format_note || f.quality || `${f.height}p` || "unknown",
+        ext: f.ext || "mp4",
+        filesize: f.filesize || f.filesize_approx || undefined,
+        url: f.url || "",
+        width: f.width || undefined,
+        height: f.height || undefined,
+      }))
+      .sort((a: VideoFormat, b: VideoFormat) => {
+        // Sort by height descending (highest quality first)
+        const aHeight = a.height || 0;
+        const bHeight = b.height || 0;
+        return bHeight - aHeight;
+      })
+      .slice(0, 10); // Limit to top 10 formats
+
+    const videoInfo: VideoInfo = {
+      platform,
+      title: info.title || "Unknown Title",
+      thumbnail: info.thumbnail || "",
+      duration: info.duration || 0,
+      url: url,
+      formats,
+      author: info.uploader || info.channel || undefined,
+      viewCount: info.view_count || undefined,
+    };
+
+    return videoInfo;
+  } catch (error: any) {
+    console.error(`[${platform}] Error getting video info:`, error);
+    throw new Error(`Failed to get video info: ${error.message}`);
   }
 }
 
@@ -168,31 +139,42 @@ export async function getDownloadUrl(url: string): Promise<string> {
     throw new Error("Unsupported platform");
   }
 
-  if (platform === "youtube") {
-    try {
-      const info = await ytdl.getInfo(url);
+  try {
+    // Get video info first
+    const info = await ytDlpWrap.getVideoInfo(url);
 
-      // Get best format with video+audio in MP4
-      const format = info.formats
-        .filter((f) => f.hasVideo && f.hasAudio && f.container === "mp4")
-        .sort((a, b) => {
+    // Find best format with video+audio in MP4
+    let bestFormat: any = null;
+
+    if (platform === "youtube") {
+      // For YouTube, prefer formats with both video and audio
+      bestFormat = (info.formats || [])
+        .filter((f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.ext === "mp4")
+        .sort((a: any, b: any) => {
           const aHeight = a.height || 0;
           const bHeight = b.height || 0;
           return bHeight - aHeight;
         })[0];
-
-      if (!format || !format.url) {
-        throw new Error("No suitable download format found");
-      }
-
-      return format.url;
-    } catch (error: any) {
-      console.error("[YouTube] Error getting download URL:", error);
-      throw new Error(`Failed to get YouTube download URL: ${error.message}`);
+    } else {
+      // For other platforms, just get best MP4
+      bestFormat = (info.formats || [])
+        .filter((f: any) => f.ext === "mp4")
+        .sort((a: any, b: any) => {
+          const aHeight = a.height || 0;
+          const bHeight = b.height || 0;
+          return bHeight - aHeight;
+        })[0];
     }
-  }
 
-  throw new Error(`Download not available for ${platform} at this time`);
+    if (!bestFormat || !bestFormat.url) {
+      throw new Error("No suitable download format found");
+    }
+
+    return bestFormat.url;
+  } catch (error: any) {
+    console.error(`[${platform}] Error getting download URL:`, error);
+    throw new Error(`Failed to get download URL: ${error.message}`);
+  }
 }
 
 /**

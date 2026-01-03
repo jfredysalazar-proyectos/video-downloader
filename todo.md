@@ -40,3 +40,7 @@
 - [x] Implementar solución alternativa que funcione en producción
 - [x] Migrado a @distube/ytdl-core para YouTube (funciona en producción)
 - [ ] TikTok y Facebook temporalmente deshabilitados (requieren APIs adicionales)
+
+- [x] YouTube bloqueando solicitudes - Error: "Sign in to confirm you're not a bot"
+- [x] Migrado a yt-dlp-wrap que descarga binario yt-dlp automáticamente
+- [x] Solución implementada usando wrapper de Node.js
