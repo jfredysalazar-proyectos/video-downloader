@@ -229,3 +229,12 @@
 - [x] Actualizar tests para TikTok API23
 - [x] Verificar que funciona correctamente
 - [x] Marcar como completado en todo.md
+
+
+## Bug Reportado - TikTok "No download link found"
+
+- [x] Error al descargar videos de TikTok con URLs acortadas (vt.tiktok.com)
+- [x] Probar URL con test para ver respuesta de la API
+- [x] Analizar estructura de respuesta y corregir parsing
+- [x] Implementar manejo de URLs acortadas
+- [x] Verificar corrección con videos reales

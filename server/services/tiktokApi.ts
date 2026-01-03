@@ -1,5 +1,48 @@
 // TikTok API23 configuration
 
+/**
+ * Expande URLs acortadas de TikTok (vt.tiktok.com, vm.tiktok.com) a URLs completas
+ */
+async function expandTikTokUrl(url: string): Promise<string> {
+  // Si ya es una URL completa, devolverla tal cual
+  if (url.includes('www.tiktok.com') || url.includes('m.tiktok.com')) {
+    return url;
+  }
+  
+  // Si es una URL acortada, seguir la redirección
+  if (url.includes('vt.tiktok.com') || url.includes('vm.tiktok.com')) {
+    try {
+      console.log('[TikTok API23] Expandiendo URL acortada:', url);
+      
+      const response = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'follow'
+      });
+      
+      let expandedUrl = response.url;
+      console.log('[TikTok API23] URL expandida:', expandedUrl);
+      
+      // Limpiar parámetros de tracking (_t, _r, etc.)
+      try {
+        const urlObj = new URL(expandedUrl);
+        // Mantener solo la URL base sin parámetros
+        expandedUrl = `${urlObj.origin}${urlObj.pathname}`;
+        console.log('[TikTok API23] URL limpia:', expandedUrl);
+      } catch (e) {
+        console.error('[TikTok API23] Error al limpiar URL:', e);
+      }
+      
+      return expandedUrl;
+    } catch (error) {
+      console.error('[TikTok API23] Error al expandir URL:', error);
+      // Si falla la expansión, devolver la URL original
+      return url;
+    }
+  }
+  
+  return url;
+}
+
 export interface TikTokVideoInfo {
   title: string;
   author: string;
@@ -18,6 +61,10 @@ export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> 
     if (!process.env.RAPIDAPI_KEY) {
       throw new Error('RAPIDAPI_KEY no está configurada');
     }
+    
+    // Expandir URL acortada si es necesario
+    url = await expandTikTokUrl(url);
+    console.log('[TikTok API23] URL final a usar:', url);
     
     const apiUrl = `https://tiktok-api23.p.rapidapi.com/api/download/video?url=${encodeURIComponent(url)}`;
     
