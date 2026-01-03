@@ -109,7 +109,7 @@ export default function Home() {
               </span>
             </h2>
             <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-              Descarga videos de TikTok, YouTube y Facebook sin marca de agua en la mejor calidad disponible
+              Descarga videos de YouTube sin marca de agua en la mejor calidad disponible
             </p>
           </div>
 
@@ -163,7 +163,7 @@ export default function Home() {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground text-left">
-                  Soporta URLs de TikTok, YouTube (videos y Shorts) y Facebook (videos y reels)
+                  Soporta URLs de YouTube (videos y Shorts). TikTok y Facebook próximamente.
                 </p>
               </form>
             </CardContent>

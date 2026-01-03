@@ -32,3 +32,11 @@
 - [x] Configurar manejo de errores de API
 - [x] Implementación con yt-dlp (solución open source)
 - [x] Optimizar rendimiento de descarga
+
+
+## Bugs Reportados
+
+- [x] yt-dlp no disponible en servidor de producción - Error: /bin/sh: 1: yt-dlp: not found
+- [x] Implementar solución alternativa que funcione en producción
+- [x] Migrado a @distube/ytdl-core para YouTube (funciona en producción)
+- [ ] TikTok y Facebook temporalmente deshabilitados (requieren APIs adicionales)
