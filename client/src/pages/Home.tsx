@@ -267,6 +267,9 @@ export default function Home() {
           videoFormats={availableFormats.videoFormats || []}
           audioFormats={availableFormats.audioFormats || []}
           title={availableFormats.title || "Video"}
+          thumbnail={availableFormats.thumbnail}
+          duration={availableFormats.duration}
+          author={availableFormats.author}
           onConfirm={handleFormatConfirm}
           isLoading={isProcessing}
         />

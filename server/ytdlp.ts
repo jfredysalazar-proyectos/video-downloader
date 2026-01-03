@@ -155,6 +155,9 @@ export async function getAvailableFormats(url: string) {
       title: data.title || "Unknown Title",
       thumbnail: data.thumbnails?.[0]?.url || "",
       duration: data.lengthSeconds || 0,
+      author: data.channelTitle || data.author || "Unknown",
+      viewCount: data.viewCount || 0,
+      supportsFormatSelection: true,
     };
   } catch (error: any) {
     if (error.response?.status === 401 || error.response?.status === 403) {

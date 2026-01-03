@@ -28,6 +28,9 @@ interface FormatSelectorDialogProps {
   videoFormats: Format[];
   audioFormats: Format[];
   title: string;
+  thumbnail?: string;
+  duration?: number;
+  author?: string;
   onConfirm: (downloadType: "video" | "audio", formatId?: string, quality?: string) => void;
   isLoading?: boolean;
 }
@@ -38,6 +41,9 @@ export function FormatSelectorDialog({
   videoFormats,
   audioFormats,
   title,
+  thumbnail,
+  duration,
+  author,
   onConfirm,
   isLoading = false,
 }: FormatSelectorDialogProps) {
@@ -62,13 +68,47 @@ export function FormatSelectorDialog({
     return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
   };
 
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Seleccionar Calidad y Formato</DialogTitle>
-          <DialogDescription className="line-clamp-2">{title}</DialogDescription>
+          <DialogDescription className="sr-only">Previsualización del video</DialogDescription>
         </DialogHeader>
+
+        {/* Video Preview */}
+        {thumbnail && (
+          <div className="relative rounded-lg overflow-hidden bg-muted mb-4">
+            <img
+              src={thumbnail}
+              alt={title}
+              className="w-full h-48 object-cover"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+            />
+            {duration && (
+              <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+                {formatDuration(duration)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Video Info */}
+        <div className="space-y-1 mb-4">
+          <h3 className="font-semibold text-lg line-clamp-2">{title}</h3>
+          {author && (
+            <p className="text-sm text-muted-foreground">Por: {author}</p>
+          )}
+        </div>
 
         <Tabs value={downloadType} onValueChange={(v) => setDownloadType(v as "video" | "audio")}>
           <TabsList className="grid w-full grid-cols-2">

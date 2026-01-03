@@ -108,3 +108,13 @@
 - [x] Investigar parámetros correctos de RapidAPI YouTube Media Downloader
 - [x] Corregir implementación en ytdlp.ts (cambiar audios: 'none' a 'false')
 - [x] Parámetros corregidos y servidor reiniciado
+
+
+## Previsualización Antes de Descargar
+
+- [x] Actualizar endpoint getFormats para incluir miniatura y metadata
+- [x] Agregar información de tamaño estimado de archivo por formato
+- [x] Actualizar FormatSelectorDialog para mostrar miniatura del video
+- [x] Mostrar título completo, duración y autor en el diálogo
+- [x] Diseño visual atractivo con imagen destacada
+- [x] Indicador de tamaño de archivo para cada calidad
