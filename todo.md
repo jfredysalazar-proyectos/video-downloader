@@ -184,3 +184,48 @@
 - [x] Implementar descarga de video sin marca de agua
 - [x] Habilitar TikTok en el frontend
 - [ ] Probar con videos reales de TikTok
+
+
+## Bug Reportado - TikTok "No download link found"
+
+- [ ] Error: "No download link found in response" al intentar descargar de TikTok
+- [ ] Probar endpoint de Snaptik directamente para ver estructura HTML real
+- [ ] Ajustar selectores CSS en tiktokApi.ts para parsear correctamente
+- [ ] Verificar que el endpoint y formato de solicitud sean correctos
+
+
+## Investigar SaveFrom.net para TikTok
+
+- [ ] Investigar cómo funciona SaveFrom.net (https://es.savefrom.net/163YX/download-from-tiktok)
+- [ ] Analizar llamadas de red para descubrir API o endpoint
+- [ ] Implementar solución basada en hallazgos de SaveFrom.net
+- [ ] Probar con videos reales de TikTok
+
+
+## Investigar SaveTT.cc para TikTok
+
+- [ ] Investigar cómo funciona SaveTT.cc (https://savett.cc/es1/)
+- [ ] Analizar llamadas de red para descubrir API o endpoint
+- [ ] Implementar solución basada en hallazgos de SaveTT.cc
+- [ ] Probar con videos reales de TikTok
+
+
+## Implementar scraping con Puppeteer para SaveTT.cc
+
+- [x] Instalar puppeteer y puppeteer-core (descartado - bloqueado por anti-bot)
+- [x] Crear servicio tiktokScraper.ts con Puppeteer (descartado)
+- [x] Implementar función para automatizar SaveTT.cc (descartado)
+- [x] Integrar con router tRPC (usamos TikTok API23 en su lugar)
+- [x] Probar con videos reales de TikTok
+- [x] Habilitar TikTok en frontend
+- [x] Actualizar tests
+
+
+## Implementar TikTok API23 de RapidAPI
+
+- [x] Reescribir tiktokApi.ts para usar TikTok API23
+- [x] Implementar endpoint de descarga de video
+- [x] Probar con videos reales de TikTok
+- [x] Actualizar tests para TikTok API23
+- [x] Verificar que funciona correctamente
+- [x] Marcar como completado en todo.md
