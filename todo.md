@@ -132,3 +132,11 @@
 - [x] Error 404 al intentar descargar de TikTok
 - [x] Investigar actor de Apify correcto para TikTok
 - [x] Actualizar tiktokApi.ts: usar clockworks/tiktok-scraper (no free-tiktok-scraper)
+
+
+## Bug Persistente - TikTok 404
+
+- [x] Error 404 persiste al intentar descargar de TikTok con Apify
+- [x] Migrado a RapidAPI TikTok Video Downloader API (elisbushaj2)
+- [x] Usa el mismo RAPIDAPI_KEY que YouTube
+- [x] Endpoint simple y confiable (Score 9.9/10, 100% uptime)

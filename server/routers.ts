@@ -35,7 +35,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const { addToQueue } = await import("./db");
         const { getVideoInfo, detectPlatform } = await import("./ytdlp");
-        const { getTikTokVideoInfo, isTikTokApiConfigured } = await import("./tiktokApi");
+        const { getTikTokVideoInfo } = await import("./tiktokApi");
         const { getFacebookVideoInfo, isFacebookApiConfigured } = await import("./facebookApi");
 
         try {
@@ -43,11 +43,6 @@ export const appRouter = router({
 
           // Get video info based on platform
           if (input.platform === "tiktok") {
-            if (!isTikTokApiConfigured()) {
-              throw new Error(
-                "TikTok API is not configured. Please add APIFY_API_TOKEN to Settings → Secrets"
-              );
-            }
             const tiktokInfo = await getTikTokVideoInfo(input.videoUrl);
             videoInfo = {
               title: tiktokInfo.title,
