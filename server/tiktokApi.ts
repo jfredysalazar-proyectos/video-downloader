@@ -1,110 +1,104 @@
 import axios from "axios";
 
 /**
- * TikTok API integration using Apify Fast TikTok Downloader
- * API: https://apify.com/wilcode/fast-tiktok-downloader-without-watermark
+ * TikTok API integration using Apify Free TikTok Scraper
+ * API: https://apify.com/clockworks/free-tiktok-scraper
  * 
  * Note: This requires an Apify API token to be configured
  */
 
-const APIFY_API_TOKEN = process.env.APIFY_API_TOKEN || "";
-const APIFY_ACTOR_ID = "wilcode/fast-tiktok-downloader-without-watermark";
+const APIFY_ACTOR_ID = "clockworks/free-tiktok-scraper";
 
 export interface TikTokVideoInfo {
-  status: "success" | "error";
-  result?: {
-    type: "video" | "photo";
-    desc: string;
-    author: {
-      avatar: string;
-      nickname: string;
-    };
-    statistics: {
-      likeCount: string;
-      commentCount: string;
-      shareCount: string;
-    };
-    video?: string; // Download URL for video
-    music?: string; // Download URL for audio
-    images?: string[]; // For photo slideshows
-  };
-  message?: string; // Error message if status is "error"
+  title: string;
+  thumbnail: string;
+  duration: number;
+  downloadUrl: string;
+  author: string;
 }
 
 /**
  * Get TikTok video information and download URL using Apify API
  */
 export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> {
-  if (!APIFY_API_TOKEN) {
-    throw new Error(
-      "APIFY_API_TOKEN not configured. Please add your Apify API token to environment variables."
-    );
+  const apiToken = process.env.APIFY_API_TOKEN;
+
+  if (!apiToken) {
+    throw new Error("APIFY_API_TOKEN is required. Please configure it in Settings → Secrets");
   }
 
   try {
-    // Start the Apify actor run
+    // Run the Apify actor with TikTok URL (waitForFinish makes it synchronous)
     const runResponse = await axios.post(
-      `https://api.apify.com/v2/acts/${APIFY_ACTOR_ID}/runs?token=${APIFY_API_TOKEN}`,
+      `https://api.apify.com/v2/acts/${APIFY_ACTOR_ID}/runs?token=${apiToken}&waitForFinish=120`,
       {
-        url: url,
-        apiVersion: "v1",
+        postURLs: [url],
+        resultsPerPage: 1,
       },
       {
         headers: {
           "Content-Type": "application/json",
         },
+        timeout: 125000, // 125 seconds (slightly more than waitForFinish)
       }
     );
 
-    const runId = runResponse.data.data.id;
+    const runData = runResponse.data.data;
+    const defaultDatasetId = runData.defaultDatasetId;
 
-    // Wait for the run to complete (poll every 2 seconds, max 30 seconds)
-    let attempts = 0;
-    const maxAttempts = 15;
+    if (!defaultDatasetId) {
+      throw new Error("No dataset returned from Apify actor");
+    }
 
-    while (attempts < maxAttempts) {
-      const statusResponse = await axios.get(
-        `https://api.apify.com/v2/acts/${APIFY_ACTOR_ID}/runs/${runId}?token=${APIFY_API_TOKEN}`
-      );
-
-      const status = statusResponse.data.data.status;
-
-      if (status === "SUCCEEDED") {
-        // Get the dataset items (results)
-        const datasetId = statusResponse.data.data.defaultDatasetId;
-        const resultsResponse = await axios.get(
-          `https://api.apify.com/v2/datasets/${datasetId}/items?token=${APIFY_API_TOKEN}`
-        );
-
-        const results = resultsResponse.data;
-
-        if (results && results.length > 0) {
-          return results[0] as TikTokVideoInfo;
-        } else {
-          return {
-            status: "error",
-            message: "No results returned from API",
-          };
-        }
-      } else if (status === "FAILED" || status === "ABORTED" || status === "TIMED-OUT") {
-        return {
-          status: "error",
-          message: `API run failed with status: ${status}`,
-        };
+    // Get the results from the dataset
+    const resultsResponse = await axios.get(
+      `https://api.apify.com/v2/datasets/${defaultDatasetId}/items?token=${apiToken}`,
+      {
+        timeout: 10000,
       }
+    );
 
-      // Wait 2 seconds before next poll
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-      attempts++;
+    const results = resultsResponse.data;
+
+    if (!results || results.length === 0) {
+      throw new Error("No results found from TikTok scraper. The video may be private or unavailable.");
+    }
+
+    const videoData = results[0];
+
+    // Extract download URL (prefer no watermark version)
+    let downloadUrl = "";
+    if (videoData.videoMeta?.downloadAddr) {
+      downloadUrl = videoData.videoMeta.downloadAddr;
+    } else if (videoData.video?.downloadAddr) {
+      downloadUrl = videoData.video.downloadAddr;
+    } else if (videoData.videoUrl) {
+      downloadUrl = videoData.videoUrl;
+    }
+
+    if (!downloadUrl) {
+      throw new Error("No download URL found for TikTok video");
     }
 
     return {
-      status: "error",
-      message: "API request timed out after 30 seconds",
+      title: videoData.text || videoData.desc || "TikTok Video",
+      thumbnail: videoData.videoMeta?.coverUrl || videoData.video?.cover || "",
+      duration: videoData.videoMeta?.duration || videoData.video?.duration || 0,
+      downloadUrl,
+      author: videoData.authorMeta?.name || videoData.author?.nickname || "Unknown",
     };
   } catch (error: any) {
-    console.error("[TikTok API] Error:", error.response?.data || error.message);
-    throw new Error(`Failed to fetch TikTok video: ${error.message}`);
+    if (error.response?.status === 401) {
+      throw new Error("Invalid APIFY_API_TOKEN. Please check your token in Settings → Secrets");
+    }
+    if (error.response?.status === 429) {
+      throw new Error("Apify rate limit exceeded. Please try again later");
+    }
+    if (error.code === "ECONNABORTED" || error.message.includes("timeout")) {
+      throw new Error("TikTok scraper timed out. The video may take too long to process.");
+    }
+    console.error("[TikTok] Error getting video info:", error.message);
+    throw new Error(`Failed to get TikTok video info: ${error.message}`);
   }
 }
 
@@ -112,7 +106,7 @@ export async function getTikTokVideoInfo(url: string): Promise<TikTokVideoInfo> 
  * Check if TikTok API is configured
  */
 export function isTikTokApiConfigured(): boolean {
-  return !!APIFY_API_TOKEN;
+  return !!process.env.APIFY_API_TOKEN;
 }
 
 /**

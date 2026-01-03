@@ -89,3 +89,14 @@
 - [x] Migrado a YouTube Media Downloader API (RapidAPI)
 - [x] RAPIDAPI_KEY configurada y validada correctamente
 - [x] Funcionalidad de selector de calidad y audio MP3 mantenida
+
+
+## Habilitar TikTok y Facebook con Apify
+
+- [x] Solicitar APIFY_API_TOKEN del usuario
+- [x] Validar APIFY_API_TOKEN con test
+- [x] Actualizar tiktokApi.ts para usar Apify correctamente
+- [x] Crear módulo facebookApi.ts para Facebook
+- [x] Actualizar routers.ts para soportar TikTok y Facebook
+- [x] Frontend ya soporta TikTok y Facebook
+- [x] Integración completa con Apify API

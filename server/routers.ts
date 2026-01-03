@@ -36,6 +36,7 @@ export const appRouter = router({
         const { addToQueue } = await import("./db");
         const { getVideoInfo, detectPlatform } = await import("./ytdlp");
         const { getTikTokVideoInfo, isTikTokApiConfigured } = await import("./tiktokApi");
+        const { getFacebookVideoInfo, isFacebookApiConfigured } = await import("./facebookApi");
 
         try {
           let videoInfo: any = null;
@@ -44,17 +45,26 @@ export const appRouter = router({
           if (input.platform === "tiktok") {
             if (!isTikTokApiConfigured()) {
               throw new Error(
-                "TikTok API not configured. Please contact administrator to add APIFY_API_TOKEN."
+                "TikTok API is not configured. Please add APIFY_API_TOKEN to Settings → Secrets"
               );
             }
             const tiktokInfo = await getTikTokVideoInfo(input.videoUrl);
-            if (tiktokInfo.status === "error") {
-              throw new Error(tiktokInfo.message || "Failed to get TikTok video info");
-            }
             videoInfo = {
-              title: tiktokInfo.result?.desc || "TikTok Video",
-              thumbnail: tiktokInfo.result?.author.avatar || "",
-              duration: 0,
+              title: tiktokInfo.title,
+              thumbnail: tiktokInfo.thumbnail,
+              duration: tiktokInfo.duration,
+            };
+          } else if (input.platform === "facebook") {
+            if (!isFacebookApiConfigured()) {
+              throw new Error(
+                "Facebook API is not configured. Please add APIFY_API_TOKEN to Settings → Secrets"
+              );
+            }
+            const facebookInfo = await getFacebookVideoInfo(input.videoUrl);
+            videoInfo = {
+              title: facebookInfo.title,
+              thumbnail: facebookInfo.thumbnail,
+              duration: facebookInfo.duration,
             };
           } else {
             videoInfo = await getVideoInfo(input.videoUrl);
@@ -109,6 +119,7 @@ export const appRouter = router({
         const { getQueueItem, updateQueueStatus, createDownload } = await import("./db");
         const { getDownloadUrl, getAudioDownloadUrl } = await import("./ytdlp");
         const { getTikTokVideoInfo } = await import("./tiktokApi");
+        const { getFacebookVideoInfo } = await import("./facebookApi");
 
         const queueItem = await getQueueItem(input.queueId);
 
@@ -134,10 +145,16 @@ export const appRouter = router({
 
           if (queueItem.platform === "tiktok") {
             const tiktokInfo = await getTikTokVideoInfo(queueItem.videoUrl);
-            if (tiktokInfo.status === "error" || !tiktokInfo.result?.video) {
+            if (!tiktokInfo.downloadUrl) {
               throw new Error("Failed to get TikTok download URL");
             }
-            downloadUrl = tiktokInfo.result.video;
+            downloadUrl = tiktokInfo.downloadUrl;
+          } else if (queueItem.platform === "facebook") {
+            const facebookInfo = await getFacebookVideoInfo(queueItem.videoUrl);
+            if (!facebookInfo.downloadUrl) {
+              throw new Error("Failed to get Facebook download URL");
+            }
+            downloadUrl = facebookInfo.downloadUrl;
           } else if (queueItem.downloadType === "audio") {
             downloadUrl = await getAudioDownloadUrl(queueItem.videoUrl, queueItem.formatId || undefined);
           } else {
