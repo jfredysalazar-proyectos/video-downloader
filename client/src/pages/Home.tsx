@@ -8,11 +8,15 @@ import { trpc } from "@/lib/trpc";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
+import { FormatSelectorDialog } from "@/components/FormatSelectorDialog";
 
 export default function Home() {
   const { user, loading } = useAuth();
   const [videoUrl, setVideoUrl] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showFormatDialog, setShowFormatDialog] = useState(false);
+  const [currentPlatform, setCurrentPlatform] = useState<"tiktok" | "youtube" | "facebook" | null>(null);
+  const [availableFormats, setAvailableFormats] = useState<any>(null);
 
   // Add to queue mutation
   const addToQueueMutation = trpc.queue.add.useMutation({
@@ -20,12 +24,19 @@ export default function Home() {
       toast.success("Video agregado a la cola");
       setVideoUrl("");
       setIsProcessing(false);
+      setShowFormatDialog(false);
     },
     onError: (error) => {
       toast.error(error.message);
       setIsProcessing(false);
     },
   });
+
+  // Get formats query
+  const getFormatsMutation = trpc.video.getFormats.useQuery(
+    { url: videoUrl },
+    { enabled: false }
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,15 +73,52 @@ export default function Home() {
         return;
       }
 
-      // Add to queue
+      setCurrentPlatform(platform);
+
+      // For YouTube, show format selector
+      if (platform === "youtube") {
+        try {
+          const formats = await getFormatsMutation.refetch();
+          
+          if (formats.data && formats.data.supportsFormatSelection) {
+            setAvailableFormats(formats.data);
+            setShowFormatDialog(true);
+            setIsProcessing(false);
+            return;
+          }
+        } catch (error) {
+          console.error("Failed to get formats:", error);
+          // Continue with default quality if format fetching fails
+        }
+      }
+
+      // For other platforms or if format selection not available, add directly
       addToQueueMutation.mutate({
         videoUrl,
         platform,
+        downloadType: "video",
       });
     } catch (error: any) {
       toast.error(error.message || "Error al procesar el video");
       setIsProcessing(false);
     }
+  };
+
+  const handleFormatConfirm = (
+    downloadType: "video" | "audio",
+    formatId?: string,
+    quality?: string
+  ) => {
+    if (!currentPlatform) return;
+
+    setIsProcessing(true);
+    addToQueueMutation.mutate({
+      videoUrl,
+      platform: currentPlatform,
+      downloadType,
+      formatId,
+      quality,
+    });
   };
 
   return (
@@ -93,7 +141,7 @@ export default function Home() {
             )}
             {user ? (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">Hola, {user.name}</span>
+                <span className="text-sm text-muted-foreground hidden sm:inline">Hola, {user.name}</span>
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="/history">Historial</Link>
                 </Button>
@@ -111,36 +159,36 @@ export default function Home() {
       <main className="container py-16 px-4">
         {/* Hero Section */}
         <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold mb-4">
+          <h1 className="text-4xl sm:text-5xl font-bold mb-4">
             Descarga Videos de <span className="text-primary">Redes Sociales</span>
           </h1>
-          <p className="text-xl text-muted-foreground mb-8">
+          <p className="text-lg sm:text-xl text-muted-foreground mb-8">
             Descarga videos de YouTube, TikTok y Facebook sin marca de agua en la mejor calidad
             disponible
           </p>
 
           {/* Platform Icons */}
-          <div className="flex items-center justify-center gap-8 mb-12">
+          <div className="flex items-center justify-center gap-4 sm:gap-8 mb-12 flex-wrap">
             <div className="flex items-center gap-2">
-              <Music className="w-6 h-6" />
-              <span className="font-medium">TikTok</span>
+              <Music className="w-5 h-5 sm:w-6 sm:h-6" />
+              <span className="font-medium text-sm sm:text-base">TikTok</span>
             </div>
             <div className="flex items-center gap-2">
-              <Youtube className="w-6 h-6 text-red-500" />
-              <span className="font-medium">YouTube</span>
+              <Youtube className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" />
+              <span className="font-medium text-sm sm:text-base">YouTube</span>
             </div>
             <div className="flex items-center gap-2">
-              <Facebook className="w-6 h-6 text-blue-500" />
-              <span className="font-medium">Facebook</span>
+              <Facebook className="w-5 h-5 sm:w-6 sm:h-6 text-blue-500" />
+              <span className="font-medium text-sm sm:text-base">Facebook</span>
             </div>
           </div>
         </div>
 
         {/* Download Form */}
         <Card className="max-w-3xl mx-auto shadow-xl">
-          <CardContent className="p-8">
+          <CardContent className="p-6 sm:p-8">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="flex gap-4">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <Input
                   type="url"
                   placeholder="Pega aquí el enlace del video (TikTok, YouTube o Facebook)"
@@ -153,7 +201,7 @@ export default function Home() {
                   type="submit"
                   size="lg"
                   disabled={isProcessing || !videoUrl.trim()}
-                  className="px-8"
+                  className="px-8 w-full sm:w-auto"
                 >
                   {isProcessing ? (
                     <>
@@ -163,7 +211,7 @@ export default function Home() {
                   ) : (
                     <>
                       <Download className="w-5 h-5 mr-2" />
-                      Agregar a Cola
+                      Descargar
                     </>
                   )}
                 </Button>
@@ -178,13 +226,23 @@ export default function Home() {
         </Card>
 
         {/* Features */}
-        <div className="grid md:grid-cols-3 gap-8 mt-16 max-w-5xl mx-auto">
+        <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6 sm:gap-8 mt-16 max-w-5xl mx-auto">
           <Card>
             <CardContent className="p-6 text-center">
               <Download className="w-12 h-12 mx-auto mb-4 text-primary" />
               <h3 className="font-semibold mb-2">Sin Marca de Agua</h3>
               <p className="text-sm text-muted-foreground">
                 Descarga videos sin marcas de agua en la mejor calidad disponible
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-6 text-center">
+              <Music className="w-12 h-12 mx-auto mb-4 text-primary" />
+              <h3 className="font-semibold mb-2">Audio MP3</h3>
+              <p className="text-sm text-muted-foreground">
+                Extrae solo el audio de videos de YouTube en formato MP3
               </p>
             </CardContent>
           </Card>
@@ -198,18 +256,21 @@ export default function Home() {
               </p>
             </CardContent>
           </Card>
-
-          <Card>
-            <CardContent className="p-6 text-center">
-              <Youtube className="w-12 h-12 mx-auto mb-4 text-primary" />
-              <h3 className="font-semibold mb-2">Múltiples Plataformas</h3>
-              <p className="text-sm text-muted-foreground">
-                Soporta YouTube, TikTok y Facebook con más plataformas próximamente
-              </p>
-            </CardContent>
-          </Card>
         </div>
       </main>
+
+      {/* Format Selector Dialog */}
+      {availableFormats && (
+        <FormatSelectorDialog
+          open={showFormatDialog}
+          onOpenChange={setShowFormatDialog}
+          videoFormats={availableFormats.videoFormats || []}
+          audioFormats={availableFormats.audioFormats || []}
+          title={availableFormats.title || "Video"}
+          onConfirm={handleFormatConfirm}
+          isLoading={isProcessing}
+        />
+      )}
     </div>
   );
 }

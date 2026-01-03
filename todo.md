@@ -64,3 +64,20 @@
 - [x] Implementar extracción de videos de TikTok sin marca de agua
 - [x] Actualizar frontend para habilitar TikTok
 - [ ] Configurar APIFY_API_TOKEN en variables de entorno (requiere usuario)
+
+
+## Selector de Calidad y Audio MP3
+
+### Selector de Calidad
+- [x] Actualizar esquema para incluir formato de descarga (video/audio)
+- [x] Modificar endpoint para obtener formatos disponibles
+- [x] Agregar selector de calidad en UI (360p, 720p, 1080p, 4K, etc.)
+- [x] Permitir al usuario elegir calidad antes de agregar a cola
+- [x] Guardar preferencia de calidad en cola
+
+### Descarga de Audio MP3
+- [x] Implementar extracción de audio con yt-dlp
+- [x] Agregar opción "Solo Audio (MP3)" en UI
+- [x] Selector de bitrate para audio (128kbps, 192kbps, 320kbps)
+- [x] Funcionalidad de descarga de audio implementada
+- [x] Actualizar UI para mostrar tipo de descarga (video/audio)

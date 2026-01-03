@@ -165,6 +165,16 @@ export default function Queue() {
                         <h3 className="font-semibold truncate">
                           {item.videoTitle || "Video sin título"}
                         </h3>
+                        {item.downloadType === "audio" && (
+                          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
+                            MP3
+                          </span>
+                        )}
+                        {item.quality && (
+                          <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                            {item.quality}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2 mb-2">

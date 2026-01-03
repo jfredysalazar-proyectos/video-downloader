@@ -27,6 +27,9 @@ export const appRouter = router({
         z.object({
           videoUrl: z.string().url(),
           platform: z.enum(["tiktok", "youtube", "facebook"]),
+          downloadType: z.enum(["video", "audio"]).default("video"),
+          formatId: z.string().optional(),
+          quality: z.string().optional(),
         })
       )
       .mutation(async ({ ctx, input }) => {
@@ -63,6 +66,9 @@ export const appRouter = router({
             videoUrl: input.videoUrl,
             platform: input.platform,
             status: "pending",
+            downloadType: input.downloadType,
+            formatId: input.formatId,
+            quality: input.quality,
             videoTitle: videoInfo.title,
             videoThumbnail: videoInfo.thumbnail,
             videoDuration: videoInfo.duration,
@@ -101,7 +107,7 @@ export const appRouter = router({
       .input(z.object({ queueId: z.number() }))
       .mutation(async ({ ctx, input }) => {
         const { getQueueItem, updateQueueStatus, createDownload } = await import("./db");
-        const { getDownloadUrl } = await import("./ytdlp");
+        const { getDownloadUrl, getAudioDownloadUrl } = await import("./ytdlp");
         const { getTikTokVideoInfo } = await import("./tiktokApi");
 
         const queueItem = await getQueueItem(input.queueId);
@@ -132,8 +138,10 @@ export const appRouter = router({
               throw new Error("Failed to get TikTok download URL");
             }
             downloadUrl = tiktokInfo.result.video;
+          } else if (queueItem.downloadType === "audio") {
+            downloadUrl = await getAudioDownloadUrl(queueItem.videoUrl, queueItem.formatId || undefined);
           } else {
-            downloadUrl = await getDownloadUrl(queueItem.videoUrl);
+            downloadUrl = await getDownloadUrl(queueItem.videoUrl, queueItem.formatId || undefined);
           }
 
           // Update queue with download URL
@@ -172,6 +180,44 @@ export const appRouter = router({
   }),
 
   video: router({
+    // Get available formats for quality selector
+    getFormats: publicProcedure
+      .input(z.object({ url: z.string().url() }))
+      .query(async ({ input }) => {
+        const { getAvailableFormats, isValidVideoUrl, detectPlatform } = await import("./ytdlp");
+
+        if (!isValidVideoUrl(input.url)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "URL de video inválida o plataforma no soportada",
+          });
+        }
+
+        const platform = detectPlatform(input.url);
+
+        // Only YouTube supports format selection for now
+        if (platform !== "youtube") {
+          return {
+            videoFormats: [],
+            audioFormats: [],
+            supportsFormatSelection: false,
+          };
+        }
+
+        try {
+          const formats = await getAvailableFormats(input.url);
+          return {
+            ...formats,
+            supportsFormatSelection: true,
+          };
+        } catch (error: any) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: error.message || "Error al obtener formatos disponibles",
+          });
+        }
+      }),
+
     // Validate video URL
     validate: publicProcedure.input(z.object({ url: z.string().url() })).query(async ({ input }) => {
       const { isValidVideoUrl, detectPlatform } = await import("./ytdlp");

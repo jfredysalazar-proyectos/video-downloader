@@ -72,6 +72,60 @@ export function isValidVideoUrl(url: string): boolean {
 }
 
 /**
+ * Get available formats for a video (for quality selector)
+ */
+export async function getAvailableFormats(url: string) {
+  try {
+    const info = await ytDlpWrap.getVideoInfo(url);
+    const formats = info.formats || [];
+
+    // Extract video formats with both video and audio
+    const videoFormats = formats
+      .filter((f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.height && f.ext === "mp4")
+      .map((f: any) => ({
+        formatId: f.format_id,
+        quality: `${f.height}p`,
+        height: f.height,
+        ext: f.ext,
+        filesize: f.filesize || f.filesize_approx,
+        fps: f.fps,
+      }))
+      .sort((a: any, b: any) => b.height - a.height);
+
+    // Remove duplicates by quality
+    const uniqueFormats = videoFormats.reduce((acc: any[], curr: any) => {
+      if (!acc.find((f: any) => f.quality === curr.quality)) {
+        acc.push(curr);
+      }
+      return acc;
+    }, []);
+
+    // Extract audio formats
+    const audioFormats = formats
+      .filter((f: any) => f.acodec !== "none" && f.vcodec === "none")
+      .map((f: any) => ({
+        formatId: f.format_id,
+        quality: f.abr ? `${Math.round(f.abr)}kbps` : "audio",
+        bitrate: f.abr,
+        ext: f.ext,
+        filesize: f.filesize || f.filesize_approx,
+      }))
+      .sort((a: any, b: any) => (b.bitrate || 0) - (a.bitrate || 0));
+
+    return {
+      videoFormats: uniqueFormats.slice(0, 10),
+      audioFormats: audioFormats.slice(0, 5),
+      title: info.title,
+      thumbnail: info.thumbnail,
+      duration: info.duration,
+    };
+  } catch (error: any) {
+    console.error("[yt-dlp] Error getting formats:", error.message);
+    throw new Error(`Failed to get video formats: ${error.message}`);
+  }
+}
+
+/**
  * Get video information using yt-dlp
  */
 export async function getVideoInfo(url: string): Promise<VideoInfo> {
@@ -130,9 +184,9 @@ export async function getVideoInfo(url: string): Promise<VideoInfo> {
 }
 
 /**
- * Get direct download URL for best quality MP4
+ * Get download URL for audio (best audio quality)
  */
-export async function getDownloadUrl(url: string): Promise<string> {
+export async function getAudioDownloadUrl(url: string, formatId?: string): Promise<string> {
   const platform = detectPlatform(url);
 
   if (!platform) {
@@ -140,13 +194,50 @@ export async function getDownloadUrl(url: string): Promise<string> {
   }
 
   try {
-    // Get video info first
     const info = await ytDlpWrap.getVideoInfo(url);
 
-    // Find best format with video+audio in MP4
+    let audioFormat: any = null;
+
+    if (formatId) {
+      // Find specific format
+      audioFormat = (info.formats || []).find((f: any) => f.format_id === formatId);
+    } else {
+      // Get best audio format
+      audioFormat = (info.formats || [])
+        .filter((f: any) => f.acodec !== "none" && f.vcodec === "none")
+        .sort((a: any, b: any) => (b.abr || 0) - (a.abr || 0))[0];
+    }
+
+    if (!audioFormat || !audioFormat.url) {
+      throw new Error("No suitable audio format found");
+    }
+
+    return audioFormat.url;
+  } catch (error: any) {
+    console.error(`[${platform}] Error getting audio download URL:`, error);
+    throw new Error(`Failed to get audio download URL: ${error.message}`);
+  }
+}
+
+/**
+ * Get direct download URL for best quality MP4 or specific format
+ */
+export async function getDownloadUrl(url: string, formatId?: string): Promise<string> {
+  const platform = detectPlatform(url);
+
+  if (!platform) {
+    throw new Error("Unsupported platform");
+  }
+
+  try {
+    const info = await ytDlpWrap.getVideoInfo(url);
+
     let bestFormat: any = null;
 
-    if (platform === "youtube") {
+    if (formatId) {
+      // Find specific format by ID
+      bestFormat = (info.formats || []).find((f: any) => f.format_id === formatId);
+    } else if (platform === "youtube") {
       // For YouTube, prefer formats with both video and audio
       bestFormat = (info.formats || [])
         .filter((f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.ext === "mp4")

@@ -42,7 +42,9 @@ export const downloadQueue = mysqlTable("download_queue", {
   
   // Download info
   downloadUrl: text("downloadUrl"),
+  downloadType: mysqlEnum("downloadType", ["video", "audio"]).default("video").notNull(),
   quality: varchar("quality", { length: 50 }),
+  formatId: varchar("formatId", { length: 50 }),
   fileSize: varchar("fileSize", { length: 50 }),
   
   // Error handling
