@@ -1,0 +1,34 @@
+# Video Downloader Platform - TODO
+
+## Características Principales
+
+- [x] Sistema de validación de URLs para detectar plataforma (TikTok/YouTube/Facebook)
+- [x] Integración con yt-dlp para descarga sin marca de agua
+- [x] Endpoint backend para procesar URLs y extraer videos
+- [x] Descarga de videos en formato MP4 con máxima resolución
+- [x] Indicador de progreso visual durante extracción/descarga
+- [x] Manejo de errores con mensajes claros y específicos
+- [x] Interfaz de usuario minimalista y elegante (inspirada en Snaptik)
+- [x] Campo de entrada para URLs con validación en tiempo real
+- [x] Diseño responsive para móviles y escritorio
+- [x] Historial de descargas para usuarios autenticados
+- [x] Esquema de base de datos para almacenar historial
+- [x] Tests unitarios con Vitest para endpoints críticos
+
+## Diseño y UX
+
+- [x] Paleta de colores moderna y minimalista
+- [x] Tipografía limpia y legible
+- [x] Animaciones suaves para transiciones
+- [x] Estados de carga con spinners/skeletons
+- [x] Feedback visual para acciones del usuario
+- [x] Diseño mobile-first con breakpoints apropiados
+
+## Integración Técnica
+
+- [x] Investigar APIs disponibles para TikTok
+- [x] Investigar APIs disponibles para YouTube
+- [x] Investigar APIs disponibles para Facebook
+- [x] Configurar manejo de errores de API
+- [x] Implementación con yt-dlp (solución open source)
+- [x] Optimizar rendimiento de descarga

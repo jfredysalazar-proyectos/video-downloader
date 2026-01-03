@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import { downloads, InsertDownload, InsertUser, users } from "../drizzle/schema";
+import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -89,4 +89,74 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+/**
+ * Download history management functions
+ */
+
+export async function createDownload(download: InsertDownload) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot create download: database not available");
+    return undefined;
+  }
+
+  try {
+    const result = await db.insert(downloads).values(download);
+    return result;
+  } catch (error) {
+    console.error("[Database] Failed to create download:", error);
+    throw error;
+  }
+}
+
+export async function updateDownload(id: number, data: Partial<InsertDownload>) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot update download: database not available");
+    return undefined;
+  }
+
+  try {
+    await db.update(downloads).set(data).where(eq(downloads.id, id));
+  } catch (error) {
+    console.error("[Database] Failed to update download:", error);
+    throw error;
+  }
+}
+
+export async function getUserDownloads(userId: number, limit: number = 50) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get downloads: database not available");
+    return [];
+  }
+
+  try {
+    const result = await db
+      .select()
+      .from(downloads)
+      .where(eq(downloads.userId, userId))
+      .orderBy(desc(downloads.createdAt))
+      .limit(limit);
+    return result;
+  } catch (error) {
+    console.error("[Database] Failed to get downloads:", error);
+    return [];
+  }
+}
+
+export async function getDownloadById(id: number) {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get download: database not available");
+    return undefined;
+  }
+
+  try {
+    const result = await db.select().from(downloads).where(eq(downloads.id, id)).limit(1);
+    return result.length > 0 ? result[0] : undefined;
+  } catch (error) {
+    console.error("[Database] Failed to get download:", error);
+    return undefined;
+  }
+}

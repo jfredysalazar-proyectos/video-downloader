@@ -25,4 +25,24 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Download history table for tracking user video downloads
+ */
+export const downloads = mysqlTable("downloads", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  platform: mysqlEnum("platform", ["tiktok", "youtube", "facebook"]).notNull(),
+  videoUrl: text("videoUrl").notNull(),
+  videoTitle: text("videoTitle"),
+  videoThumbnail: text("videoThumbnail"),
+  videoDuration: int("videoDuration"), // in seconds
+  downloadUrl: text("downloadUrl"),
+  quality: varchar("quality", { length: 20 }), // e.g., "1080p", "720p"
+  fileSize: varchar("fileSize", { length: 50 }), // e.g., "25.4 MB"
+  status: mysqlEnum("status", ["pending", "completed", "failed"]).default("pending").notNull(),
+  errorMessage: text("errorMessage"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Download = typeof downloads.$inferSelect;
+export type InsertDownload = typeof downloads.$inferInsert;
