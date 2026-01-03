@@ -1,13 +1,11 @@
 import axios from "axios";
 
 /**
- * Facebook API integration using Apify Facebook Video Scraper
- * API: https://apify.com/apify/facebook-scraper
+ * Facebook API integration using RapidAPI Facebook Story Saver and Video Downloader
+ * API: https://rapidapi.com/bravedownz/api/facebook-story-saver-and-video-downloader
  * 
- * Note: This requires an Apify API token to be configured
+ * Note: This uses the same RAPIDAPI_KEY as YouTube
  */
-
-const APIFY_ACTOR_ID = "apify/facebook-scraper";
 
 export interface FacebookVideoInfo {
   title: string;
@@ -18,60 +16,48 @@ export interface FacebookVideoInfo {
 }
 
 /**
- * Get Facebook video information and download URL using Apify API
+ * Get Facebook video information and download URL using RapidAPI
  */
 export async function getFacebookVideoInfo(url: string): Promise<FacebookVideoInfo> {
-  const apiToken = process.env.APIFY_API_TOKEN;
+  const apiKey = process.env.RAPIDAPI_KEY;
 
-  if (!apiToken) {
-    throw new Error("APIFY_API_TOKEN is required. Please configure it in Settings → Secrets");
+  if (!apiKey) {
+    throw new Error("RAPIDAPI_KEY is required. Please configure it in Settings → Secrets");
   }
 
   try {
-    // Run the Apify actor with Facebook URL (waitForFinish makes it synchronous)
-    const runResponse = await axios.post(
-      `https://api.apify.com/v2/acts/${APIFY_ACTOR_ID}/runs?token=${apiToken}&waitForFinish=120`,
-      {
-        startUrls: [{ url }],
-        resultsLimit: 1,
-      },
+    const response = await axios.post(
+      "https://facebook-story-saver-and-video-downloader.p.rapidapi.com/",
+      `url=${encodeURIComponent(url)}`,
       {
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "x-rapidapi-host": "facebook-story-saver-and-video-downloader.p.rapidapi.com",
+          "x-rapidapi-key": apiKey,
         },
-        timeout: 125000, // 125 seconds (slightly more than waitForFinish)
+        timeout: 30000, // 30 seconds
       }
     );
 
-    const runData = runResponse.data.data;
-    const defaultDatasetId = runData.defaultDatasetId;
+    const data = response.data;
 
-    if (!defaultDatasetId) {
-      throw new Error("No dataset returned from Apify actor");
+    if (!data || !data.success) {
+      throw new Error(data?.message || "Failed to fetch Facebook video");
     }
 
-    // Get the results from the dataset
-    const resultsResponse = await axios.get(
-      `https://api.apify.com/v2/datasets/${defaultDatasetId}/items?token=${apiToken}`,
-      {
-        timeout: 10000,
-      }
-    );
-
-    const results = resultsResponse.data;
-
-    if (!results || results.length === 0) {
-      throw new Error("No results found from Facebook scraper. The video may be private or unavailable.");
-    }
-
-    const videoData = results[0];
-
-    // Extract download URL
+    // Extract video information from response
+    const videoData = data.data || data;
+    
+    // Get the highest quality video URL
     let downloadUrl = "";
-    if (videoData.video?.downloadUrl) {
-      downloadUrl = videoData.video.downloadUrl;
-    } else if (videoData.videoUrl) {
-      downloadUrl = videoData.videoUrl;
+    if (videoData.video_hd) {
+      downloadUrl = videoData.video_hd;
+    } else if (videoData.video_sd) {
+      downloadUrl = videoData.video_sd;
+    } else if (videoData.video) {
+      downloadUrl = videoData.video;
+    } else if (videoData.url) {
+      downloadUrl = videoData.url;
     }
 
     if (!downloadUrl) {
@@ -79,21 +65,21 @@ export async function getFacebookVideoInfo(url: string): Promise<FacebookVideoIn
     }
 
     return {
-      title: videoData.text || videoData.title || "Facebook Video",
-      thumbnail: videoData.images?.[0] || videoData.thumbnail || "",
-      duration: videoData.video?.duration || 0,
+      title: videoData.title || videoData.description || "Facebook Video",
+      thumbnail: videoData.thumbnail || videoData.image || "",
+      duration: videoData.duration || 0,
       downloadUrl,
-      author: videoData.from?.name || "Unknown",
+      author: videoData.author || videoData.owner || "Unknown",
     };
   } catch (error: any) {
-    if (error.response?.status === 401) {
-      throw new Error("Invalid APIFY_API_TOKEN. Please check your token in Settings → Secrets");
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      throw new Error("Invalid RAPIDAPI_KEY or not subscribed to Facebook API. Please check your subscription");
     }
     if (error.response?.status === 429) {
-      throw new Error("Apify rate limit exceeded. Please try again later");
+      throw new Error("RapidAPI rate limit exceeded. Please try again later");
     }
     if (error.code === "ECONNABORTED" || error.message.includes("timeout")) {
-      throw new Error("Facebook scraper timed out. The video may take too long to process.");
+      throw new Error("Facebook API timed out. Please try again");
     }
     console.error("[Facebook] Error getting video info:", error.message);
     throw new Error(`Failed to get Facebook video info: ${error.message}`);
@@ -104,7 +90,7 @@ export async function getFacebookVideoInfo(url: string): Promise<FacebookVideoIn
  * Check if Facebook API is configured
  */
 export function isFacebookApiConfigured(): boolean {
-  return !!process.env.APIFY_API_TOKEN;
+  return !!process.env.RAPIDAPI_KEY;
 }
 
 /**

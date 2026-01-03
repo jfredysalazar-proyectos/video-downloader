@@ -150,3 +150,12 @@
 - [x] TikTok bloquea activamente todos los scrapers
 - [x] **SOLUCIÓN**: TikTok deshabilitado temporalmente
 - [x] YouTube y Facebook completamente funcionales
+
+
+## Bug Reportado - Facebook Error 404
+
+- [x] Error 404 al intentar descargar de Facebook
+- [x] Investigar implementación actual de facebookApi.ts (usaba Apify que no funciona)
+- [x] Buscar API alternativa de Facebook en RapidAPI
+- [x] Migrado a RapidAPI Facebook Story Saver and Video Downloader (bravedownz)
+- [x] Usa el mismo RAPIDAPI_KEY que YouTube
