@@ -139,10 +139,10 @@ export async function getAvailableFormats(url: string) {
     // Extract audio formats from the items array
     const audios = data.audios?.items || [];
     const audioFormats = audios
-      .filter((a: any) => a.url && a.hasAudio)
-      .map((a: any) => ({
-        formatId: "audio",
-        quality: a.quality || "Audio",
+      .filter((a: any) => a.url)
+      .map((a: any, index: number) => ({
+        formatId: `audio-${a.quality || index}`,
+        quality: a.quality || `Audio ${index + 1}`,
         bitrate: a.bitrate ? Math.round(a.bitrate / 1000) : null,
         ext: "mp3",
         filesize: a.size,
@@ -309,14 +309,24 @@ export async function getAudioDownloadUrl(url: string, formatId?: string): Promi
       throw new Error("No audio formats found");
     }
 
-    // Get best audio format (first one with audio)
-    const bestAudio = audios.find((a: any) => a.hasAudio && a.url);
+    // If formatId is provided, try to find matching format
+    let selectedAudio;
+    if (formatId) {
+      // Extract quality from formatId (e.g., "audio-128kbps" -> "128kbps")
+      const quality = formatId.replace('audio-', '');
+      selectedAudio = audios.find((a: any) => a.url && (a.quality === quality || formatId.includes(String(audios.indexOf(a)))));
+    }
 
-    if (!bestAudio || !bestAudio.url) {
+    // Fallback to best audio format (first one with URL)
+    if (!selectedAudio) {
+      selectedAudio = audios.find((a: any) => a.url);
+    }
+
+    if (!selectedAudio || !selectedAudio.url) {
       throw new Error("No suitable audio format found");
     }
 
-    return bestAudio.url;
+    return selectedAudio.url;
   } catch (error: any) {
     console.error(`[${platform}] Error getting audio download URL:`, error);
     throw new Error(`Failed to get audio download URL: ${error.message}`);

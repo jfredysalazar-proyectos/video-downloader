@@ -256,3 +256,21 @@
 - [x] Crear tests para verificar funcionamiento
 - [x] Habilitar Facebook en frontend
 - [x] Crear checkpoint con Facebook funcional
+
+
+## Bug Reportado - YouTube Audio no aparece en selector
+
+- [x] Investigar por qué no aparece opción de audio en selector de formatos
+- [x] Revisar código de FormatSelectorDialog
+- [x] Revisar código de getFormats en routers.ts
+- [x] Corregir el problema (formatId duplicados)
+- [x] Probar con video real de YouTube
+- [x] Verificar que aparece la opción de audio
+
+
+## Bug - Error 403 al descargar audio de YouTube
+
+- [x] Revisar código de procesamiento de audio en routers.ts
+- [x] Verificar cómo se obtiene la URL de descarga de audio
+- [x] Corregir el problema (getAudioDownloadUrl ignoraba formatId)
+- [x] Probar descarga de audio nuevamente
