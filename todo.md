@@ -118,3 +118,17 @@
 - [x] Mostrar título completo, duración y autor en el diálogo
 - [x] Diseño visual atractivo con imagen destacada
 - [x] Indicador de tamaño de archivo para cada calidad
+
+
+## Bugs Reportados - YouTube sin Audio y TikTok 404
+
+### YouTube sin Audio
+- [x] Videos de YouTube se descargan sin audio
+- [x] Investigar por qué RapidAPI devuelve videos sin audio
+- [x] Corregir parámetros: cambiar audios: "false" a "auto"
+- [x] Priorizar formatos con hasAudio=true
+
+### TikTok Error 404
+- [x] Error 404 al intentar descargar de TikTok
+- [x] Investigar actor de Apify correcto para TikTok
+- [x] Actualizar tiktokApi.ts: usar clockworks/tiktok-scraper (no free-tiktok-scraper)

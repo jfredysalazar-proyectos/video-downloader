@@ -353,7 +353,7 @@ export async function getDownloadUrl(url: string, formatId?: string): Promise<st
         videoId,
         urlAccess: "normal",
         videos: "auto",
-        audios: "false",
+        audios: "auto",
       },
       headers: {
         "x-rapidapi-host": RAPIDAPI_HOST,
@@ -369,16 +369,20 @@ export async function getDownloadUrl(url: string, formatId?: string): Promise<st
       throw new Error("No video formats found");
     }
 
+    // Filter videos that have audio (combined formats)
+    const videosWithAudio = videos.filter((v: any) => v.hasAudio === true);
+    const availableVideos = videosWithAudio.length > 0 ? videosWithAudio : videos;
+
     let selectedVideo: any = null;
 
     if (formatId) {
-      // Find specific format by quality
-      selectedVideo = videos.find((v: any) => v.quality === formatId);
+      // Find specific format by quality, prefer with audio
+      selectedVideo = availableVideos.find((v: any) => v.quality === formatId);
     }
 
     if (!selectedVideo) {
-      // Get best quality video
-      selectedVideo = videos.sort((a: any, b: any) => (b.height || 0) - (a.height || 0))[0];
+      // Get best quality video with audio
+      selectedVideo = availableVideos.sort((a: any, b: any) => (b.height || 0) - (a.height || 0))[0];
     }
 
     if (!selectedVideo || !selectedVideo.url) {

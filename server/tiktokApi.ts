@@ -1,13 +1,13 @@
 import axios from "axios";
 
 /**
- * TikTok API integration using Apify Free TikTok Scraper
- * API: https://apify.com/clockworks/free-tiktok-scraper
+ * TikTok API integration using Apify TikTok Scraper
+ * API: https://apify.com/clockworks/tiktok-scraper
  * 
  * Note: This requires an Apify API token to be configured
  */
 
-const APIFY_ACTOR_ID = "clockworks/free-tiktok-scraper";
+const APIFY_ACTOR_ID = "clockworks/tiktok-scraper";
 
 export interface TikTokVideoInfo {
   title: string;
