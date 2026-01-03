@@ -26,7 +26,40 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
 /**
- * Download history table for tracking user video downloads
+ * Download queue table for managing multiple video downloads
+ */
+export const downloadQueue = mysqlTable("download_queue", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  videoUrl: text("videoUrl").notNull(),
+  platform: mysqlEnum("platform", ["tiktok", "youtube", "facebook"]).notNull(),
+  status: mysqlEnum("status", ["pending", "processing", "completed", "failed"]).default("pending").notNull(),
+  
+  // Video metadata
+  videoTitle: text("videoTitle"),
+  videoThumbnail: text("videoThumbnail"),
+  videoDuration: int("videoDuration"), // in seconds
+  
+  // Download info
+  downloadUrl: text("downloadUrl"),
+  quality: varchar("quality", { length: 50 }),
+  fileSize: varchar("fileSize", { length: 50 }),
+  
+  // Error handling
+  errorMessage: text("errorMessage"),
+  retryCount: int("retryCount").default(0).notNull(),
+  
+  // Timestamps
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  completedAt: timestamp("completedAt"),
+});
+
+export type DownloadQueue = typeof downloadQueue.$inferSelect;
+export type InsertDownloadQueue = typeof downloadQueue.$inferInsert;
+
+/**
+ * Downloads history table for tracking user video downloads
  */
 export const downloads = mysqlTable("downloads", {
   id: int("id").autoincrement().primaryKey(),

@@ -160,3 +160,83 @@ export async function getDownloadById(id: number) {
     return undefined;
   }
 }
+
+
+// Download Queue Management
+export async function addToQueue(queueItem: any) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const { downloadQueue } = await import("../drizzle/schema");
+  const [result] = await db.insert(downloadQueue).values(queueItem);
+  return result.insertId;
+}
+
+export async function getUserQueue(userId: number) {
+  const db = await getDb();
+  if (!db) {
+    return [];
+  }
+
+  const { downloadQueue } = await import("../drizzle/schema");
+  const { desc } = await import("drizzle-orm");
+  
+  return await db
+    .select()
+    .from(downloadQueue)
+    .where(eq(downloadQueue.userId, userId))
+    .orderBy(desc(downloadQueue.createdAt));
+}
+
+export async function updateQueueStatus(
+  queueId: number,
+  status: "pending" | "processing" | "completed" | "failed",
+  updates?: any
+) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const { downloadQueue } = await import("../drizzle/schema");
+  const updateData: any = { status, ...updates };
+
+  if (status === "completed") {
+    updateData.completedAt = new Date();
+  }
+
+  await db
+    .update(downloadQueue)
+    .set(updateData)
+    .where(eq(downloadQueue.id, queueId));
+}
+
+export async function deleteFromQueue(queueId: number) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const { downloadQueue } = await import("../drizzle/schema");
+  await db
+    .delete(downloadQueue)
+    .where(eq(downloadQueue.id, queueId));
+}
+
+export async function getQueueItem(queueId: number) {
+  const db = await getDb();
+  if (!db) {
+    return null;
+  }
+
+  const { downloadQueue } = await import("../drizzle/schema");
+  const [item] = await db
+    .select()
+    .from(downloadQueue)
+    .where(eq(downloadQueue.id, queueId))
+    .limit(1);
+
+  return item || null;
+}

@@ -19,6 +19,158 @@ export const appRouter = router({
     }),
   }),
 
+  // Download queue management
+  queue: router({
+    // Add video to download queue
+    add: protectedProcedure
+      .input(
+        z.object({
+          videoUrl: z.string().url(),
+          platform: z.enum(["tiktok", "youtube", "facebook"]),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const { addToQueue } = await import("./db");
+        const { getVideoInfo, detectPlatform } = await import("./ytdlp");
+        const { getTikTokVideoInfo, isTikTokApiConfigured } = await import("./tiktokApi");
+
+        try {
+          let videoInfo: any = null;
+
+          // Get video info based on platform
+          if (input.platform === "tiktok") {
+            if (!isTikTokApiConfigured()) {
+              throw new Error(
+                "TikTok API not configured. Please contact administrator to add APIFY_API_TOKEN."
+              );
+            }
+            const tiktokInfo = await getTikTokVideoInfo(input.videoUrl);
+            if (tiktokInfo.status === "error") {
+              throw new Error(tiktokInfo.message || "Failed to get TikTok video info");
+            }
+            videoInfo = {
+              title: tiktokInfo.result?.desc || "TikTok Video",
+              thumbnail: tiktokInfo.result?.author.avatar || "",
+              duration: 0,
+            };
+          } else {
+            videoInfo = await getVideoInfo(input.videoUrl);
+          }
+
+          // Add to queue
+          const queueId = await addToQueue({
+            userId: ctx.user.id,
+            videoUrl: input.videoUrl,
+            platform: input.platform,
+            status: "pending",
+            videoTitle: videoInfo.title,
+            videoThumbnail: videoInfo.thumbnail,
+            videoDuration: videoInfo.duration,
+          });
+
+          return {
+            success: true,
+            queueId,
+            message: "Video added to download queue",
+          };
+        } catch (error: any) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: error.message || "Failed to add video to queue",
+          });
+        }
+      }),
+
+    // Get user's download queue
+    list: protectedProcedure.query(async ({ ctx }) => {
+      const { getUserQueue } = await import("./db");
+      return await getUserQueue(ctx.user.id);
+    }),
+
+    // Delete item from queue
+    delete: protectedProcedure
+      .input(z.object({ queueId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const { deleteFromQueue } = await import("./db");
+        await deleteFromQueue(input.queueId);
+        return { success: true };
+      }),
+
+    // Process queue item (get download URL)
+    process: protectedProcedure
+      .input(z.object({ queueId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        const { getQueueItem, updateQueueStatus, createDownload } = await import("./db");
+        const { getDownloadUrl } = await import("./ytdlp");
+        const { getTikTokVideoInfo } = await import("./tiktokApi");
+
+        const queueItem = await getQueueItem(input.queueId);
+
+        if (!queueItem) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Queue item not found",
+          });
+        }
+
+        if (queueItem.userId !== ctx.user.id) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Not authorized to process this queue item",
+          });
+        }
+
+        try {
+          // Update status to processing
+          await updateQueueStatus(input.queueId, "processing");
+
+          let downloadUrl: string;
+
+          if (queueItem.platform === "tiktok") {
+            const tiktokInfo = await getTikTokVideoInfo(queueItem.videoUrl);
+            if (tiktokInfo.status === "error" || !tiktokInfo.result?.video) {
+              throw new Error("Failed to get TikTok download URL");
+            }
+            downloadUrl = tiktokInfo.result.video;
+          } else {
+            downloadUrl = await getDownloadUrl(queueItem.videoUrl);
+          }
+
+          // Update queue with download URL
+          await updateQueueStatus(input.queueId, "completed", {
+            downloadUrl,
+          });
+
+          // Add to download history
+          await createDownload({
+            userId: ctx.user.id,
+            platform: queueItem.platform,
+            videoUrl: queueItem.videoUrl,
+            videoTitle: queueItem.videoTitle,
+            videoThumbnail: queueItem.videoThumbnail,
+            videoDuration: queueItem.videoDuration,
+            downloadUrl,
+            status: "completed",
+          });
+
+          return {
+            success: true,
+            downloadUrl,
+          };
+        } catch (error: any) {
+          await updateQueueStatus(input.queueId, "failed", {
+            errorMessage: error.message,
+            retryCount: (queueItem.retryCount || 0) + 1,
+          });
+
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: error.message || "Failed to process download",
+          });
+        }
+      }),
+  }),
+
   video: router({
     // Validate video URL
     validate: publicProcedure.input(z.object({ url: z.string().url() })).query(async ({ input }) => {

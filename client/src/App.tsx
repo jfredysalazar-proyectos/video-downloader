@@ -6,13 +6,14 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import History from "./pages/History";
 import Home from "./pages/Home";
+import Queue from "./pages/Queue";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
-    <Switch>
+     <Switch>
       <Route path={"/"} component={Home} />
-      <Route path={"/history"} component={History} />
+      <Route path="/queue" component={Queue} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

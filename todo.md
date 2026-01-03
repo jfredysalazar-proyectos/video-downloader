@@ -44,3 +44,23 @@
 - [x] YouTube bloqueando solicitudes - Error: "Sign in to confirm you're not a bot"
 - [x] Migrado a yt-dlp-wrap que descarga binario yt-dlp automáticamente
 - [x] Solución implementada usando wrapper de Node.js
+
+
+## Nuevas Características Solicitadas
+
+### Cola de Descargas
+- [x] Esquema de base de datos para cola de descargas (tabla download_queue)
+- [x] Estados de cola: pending, processing, completed, failed
+- [x] Endpoint para agregar video a la cola
+- [x] Endpoint para obtener estado de la cola del usuario
+- [x] Endpoint para eliminar item de la cola
+- [x] Procesamiento automático de la cola
+- [x] UI para mostrar cola de descargas con progreso
+- [x] Auto-procesamiento de items pendientes
+
+### API de TikTok
+- [x] Investigar APIs disponibles para TikTok (Apify seleccionado)
+- [x] Integrar API de Apify Fast TikTok Downloader
+- [x] Implementar extracción de videos de TikTok sin marca de agua
+- [x] Actualizar frontend para habilitar TikTok
+- [ ] Configurar APIFY_API_TOKEN en variables de entorno (requiere usuario)
